@@ -1,0 +1,21 @@
+-- Create a shared data quality log table
+-- to track data issues and cleaning actions
+-- across multiple source tables.
+
+CREATE TABLE DATA_QUALITY_LOG (
+    LOG_ID              NUMBER GENERATED ALWAYS AS IDENTITY,
+    SOURCE_TABLE        VARCHAR2(128),
+    SOURCE_ROW_ID       VARCHAR2(100),
+    BUSINESS_KEY        VARCHAR2(100),
+    RULE_ID             VARCHAR2(50),
+    COLUMN_NAME         VARCHAR2(128),
+    ORIGINAL_VALUE      VARCHAR2(4000),
+    CLEANED_VALUE       VARCHAR2(4000),
+    ISSUE_TYPE          VARCHAR2(100),
+    ISSUE_DESCRIPTION   VARCHAR2(500),
+    CLEANING_ACTION     VARCHAR2(100),
+    RETAINED_ROW_ID     VARCHAR2(100),
+    PROCESSED_AT        TIMESTAMP DEFAULT SYSTIMESTAMP,
+
+    CONSTRAINT PK_DQ_LOG PRIMARY KEY (LOG_ID)
+);
