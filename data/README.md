@@ -2,12 +2,9 @@
 
 ## Overview
 
-This folder contains five synthetic datasets used for
-order-to-invoice reconciliation and data quality analysis.
+This folder contains five synthetic datasets used for order-to-invoice reconciliation and data quality analysis.
 
-All records are simulated for educational and portfolio
-purposes. No real customer or commercial transaction
-data is included.
+All records are simulated for educational and portfolio purposes. No real customer or commercial transaction data is included.
 
 ## Dataset Overview
 
@@ -21,12 +18,9 @@ data is included.
 
 ## Data Type Definitions
 
-The expected data types describe the intended logical
-structure of each field.
+The expected data types describe the intended logical structure of each field.
 
-All fields are initially imported into Oracle staging
-tables as VARCHAR2 to preserve original source values
-and allow validation before type conversion.
+All fields are initially imported into Oracle staging tables as VARCHAR2 to preserve original source values and allow validation before type conversion.
 
 ## Data Relationships
 
@@ -39,8 +33,7 @@ and allow validation before type conversion.
 
 ## Data Quality Considerations
 
-The raw datasets intentionally contain data quality issues
-to simulate real-world data preparation scenarios.
+The raw datasets intentionally contain data quality issues to simulate real-world data preparation scenarios.
 
 These include:
 
@@ -52,8 +45,7 @@ These include:
 - Inconsistent capitalization
 - Invalid cross-table references
 
-Detailed cleaning rules and handling methodologies are
-documented in the [SQL documentation](../sql/README.md).
+Detailed cleaning rules and handling methodologies are documented in the [SQL documentation](../sql/README.md).
 
 ## Field Definitions
 
@@ -63,12 +55,12 @@ documented in the [SQL documentation](../sql/README.md).
 |------------|--------------------|-------------|
 | customer_id | Text | Unique customer identifier and primary key. |
 | customer_name | Text | Canonical customer name maintained in the customer master table. |
-| segment | Text | Enterprise, Midmarket or Small Business. |
+| segment | Text | Enterprise, Midmarket, or Small Business. |
 | industry | Text | Fictional customer industry. |
 | city | Text | Fictional customer city. |
 | state | Text | US state abbreviation. |
 | region | Text | Custom commercial region used in this exercise. |
-| payment_terms_days | Integer | Payment terms of 30, 45 or 60 calendar days. |
+| payment_terms_days | Integer | Payment terms of 30, 45, or 60 calendar days. |
 
 ### 2. Products
 
@@ -97,6 +89,38 @@ documented in the [SQL documentation](../sql/README.md).
 | order_qty | Integer | Ordered quantity in EA. |
 | unit_price_usd | Decimal | Agreed net unit price in USD. Discounts are already included. |
 | unit_cost_usd | Decimal | Historical unit cost snapshot. A missing cost is not zero. |
-| order_status | Text | Line status at snapshot: Open, Partially Shipped, Shipped or Canceled. |
+| order_status | Text | Line status at snapshot: Open, Partially Shipped, Shipped, or Canceled. |
 | sales_channel | Text | Direct, Distributor, or Online. Consistent within each order. |
-| currency | text | All transactions are in USD. |
+| currency | Text | All transactions are in USD. |
+
+### 4. Shipment
+
+| Field Name | Expected Data Type | Description |
+|------------|--------------------|-------------|
+| source_row_id | Text | Import lineage ID, unique within each file. Not a transaction key. |
+| shipment_id | Text | Shipment header ID. May repeat across shipment lines. |
+| shipment_line_id | Text | Unique shipment line identifier. Primary key of the clean shipment table. |
+| order_line_id | Text | Order line key. Link shipments and invoices back to this line. |
+| ship_date | Date | Actual shipment date, at or before the snapshot. |
+| shipped_qty | Integer | Quantity on this shipment line; partial shipments are allowed. |
+| warehouse | Text | Shipment origin warehouse. |
+| carrier | Text | Shipment origin warehouse. |
+| order_status | Text | Line status at snapshot: Open, Partially Shipped, Shipped, or Canceled. |
+| delivery_date | Date | Actual delivery date. Blank can mean still in transit at snapshot. |
+| shipment_status | Text | Delivered or In Transit. |
+
+### 5. Invoice
+
+| Field Name | Expected Data Type | Description |
+|------------|--------------------|-------------|
+| source_row_id | Text | Import lineage ID, unique within each file. Not a transaction key. |
+| invoice_id | Text | Invoice header ID. May repeat across invoice lines. |
+| invoice_line_id | Text | Unique invoice line identifier. Primary key of the clean invoice table. |
+| shipment_line_id | Text | Shipment line key; referenced by invoice lines. |
+| order_line_id | Text | Order line key. Link shipments and invoices back to this line. |
+| invoice_date | Date | Invoice date, at or before the snapshot. |
+| due_date | Date | Invoice date plus customer terms in calendar days; may be after snapshot. |
+| invoiced_qty | Integer | Quantity on this invoice line; partial invoicing is allowed. |
+| invoice_unit_price_usd | Decimal | Agreed net unit price in USD. Discounts are already included. |
+| invoice_amount_usd | Decimal | Pretax line amount; expected quantity times price, rounded to cents. |
+| currency | Text | All transactions are in USD. |
