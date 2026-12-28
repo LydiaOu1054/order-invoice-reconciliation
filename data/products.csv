@@ -1,0 +1,31 @@
+﻿product_id,product_name,category,uom,list_price_usd,standard_unit_cost_usd,standard_lead_days
+P001,Connectors Model 01,Connectors,EA,12.76,7.4,4
+P002,Connectors Model 02,Connectors,EA,15.37,8.91,4
+P003,Connectors Model 03,Connectors,EA,17.98,10.43,4
+P004,Connectors Model 04,Connectors,EA,20.59,11.94,4
+P005,Connectors Model 05,Connectors,EA,23.2,13.46,4
+P006,Connectors Model 06,Connectors,EA,25.81,14.97,4
+P007,Cable Assemblies Model 01,Cable Assemblies,EA,34.32,21.28,7
+P008,Cable Assemblies Model 02,Cable Assemblies,EA,41.34,25.63,7
+P009,Cable Assemblies Model 03,Cable Assemblies,EA,48.36,29.98,7
+P010,Cable Assemblies Model 04,Cable Assemblies,EA,55.38,34.34,7
+P011,Cable Assemblies Model 05,Cable Assemblies,EA,62.4,38.69,7
+P012,Cable Assemblies Model 06,Cable Assemblies,EA,69.42,43.04,7
+P013,Power Modules Model 01,Power Modules,EA,127.6,88.04,12
+P014,Power Modules Model 02,Power Modules,EA,153.7,106.05,12
+P015,Power Modules Model 03,Power Modules,EA,179.8,124.06,12
+P016,Power Modules Model 04,Power Modules,EA,205.9,142.07,12
+P017,Power Modules Model 05,Power Modules,EA,232.0,160.08,12
+P018,Power Modules Model 06,Power Modules,EA,258.1,178.09,12
+P019,Sensors Model 01,Sensors,EA,77.44,43.37,9
+P020,Sensors Model 02,Sensors,EA,93.28,52.24,9
+P021,Sensors Model 03,Sensors,EA,109.12,61.11,9
+P022,Sensors Model 04,Sensors,EA,124.96,69.98,9
+P023,Sensors Model 05,Sensors,EA,140.8,78.85,9
+P024,Sensors Model 06,Sensors,EA,156.64,87.72,9
+P025,Mounting Hardware Model 01,Mounting Hardware,EA,5.98,2.87,3
+P026,Mounting Hardware Model 02,Mounting Hardware,EA,7.21,3.46,3
+P027,Mounting Hardware Model 03,Mounting Hardware,EA,8.43,4.05,3
+P028,Mounting Hardware Model 04,Mounting Hardware,EA,9.66,4.63,3
+P029,Mounting Hardware Model 05,Mounting Hardware,EA,10.88,5.22,3
+P030,Mounting Hardware Model 06,Mounting Hardware,EA,12.1,5.81,3

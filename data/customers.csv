@@ -1,0 +1,61 @@
+﻿customer_id,customer_name,segment,industry,city,state,region,payment_terms_days
+C001,Alder Assembly,Enterprise,Electronics,Dallas,TX,South Central,60
+C002,Alder Controls,Enterprise,Industrial Automation,Plano,TX,South Central,60
+C003,Alder Distribution,Enterprise,Contract Manufacturing,Austin,TX,South Central,60
+C004,Alder Industrial Supply,Enterprise,Electronics,Houston,TX,South Central,60
+C005,Blue Mesa Assembly,Enterprise,Industrial Automation,Tulsa,OK,South Central,60
+C006,Blue Mesa Controls,Enterprise,Contract Manufacturing,Denver,CO,West,60
+C007,Blue Mesa Distribution,Enterprise,Electronics,Phoenix,AZ,West,60
+C008,Blue Mesa Industrial Supply,Enterprise,Industrial Automation,Atlanta,GA,Southeast,60
+C009,Cedar Ridge Assembly,Enterprise,Contract Manufacturing,Chicago,IL,Midwest,60
+C010,Cedar Ridge Controls,Enterprise,Electronics,Charlotte,NC,Southeast,60
+C011,Cedar Ridge Distribution,Enterprise,Industrial Automation,Dallas,TX,South Central,60
+C012,Cedar Ridge Industrial Supply,Enterprise,Contract Manufacturing,Plano,TX,South Central,60
+C013,Clearbrook Assembly,Midmarket,Electronics,Austin,TX,South Central,45
+C014,Clearbrook Controls,Midmarket,Industrial Automation,Houston,TX,South Central,45
+C015,Clearbrook Distribution,Midmarket,Contract Manufacturing,Tulsa,OK,South Central,45
+C016,Clearbrook Industrial Supply,Midmarket,Electronics,Denver,CO,West,45
+C017,Copperleaf Assembly,Midmarket,Industrial Automation,Phoenix,AZ,West,45
+C018,Copperleaf Controls,Midmarket,Contract Manufacturing,Atlanta,GA,Southeast,45
+C019,Copperleaf Distribution,Midmarket,Electronics,Chicago,IL,Midwest,45
+C020,Copperleaf Industrial Supply,Midmarket,Industrial Automation,Charlotte,NC,Southeast,45
+C021,Cypress Assembly,Midmarket,Contract Manufacturing,Dallas,TX,South Central,45
+C022,Cypress Controls,Midmarket,Electronics,Plano,TX,South Central,45
+C023,Cypress Distribution,Midmarket,Industrial Automation,Austin,TX,South Central,45
+C024,Cypress Industrial Supply,Midmarket,Contract Manufacturing,Houston,TX,South Central,45
+C025,Elmstone Assembly,Midmarket,Electronics,Tulsa,OK,South Central,45
+C026,Elmstone Controls,Midmarket,Industrial Automation,Denver,CO,West,45
+C027,Elmstone Distribution,Midmarket,Contract Manufacturing,Phoenix,AZ,West,45
+C028,Elmstone Industrial Supply,Midmarket,Electronics,Atlanta,GA,Southeast,45
+C029,Granite Bay Assembly,Midmarket,Industrial Automation,Chicago,IL,Midwest,45
+C030,Granite Bay Controls,Midmarket,Contract Manufacturing,Charlotte,NC,Southeast,45
+C031,Granite Bay Distribution,Midmarket,Electronics,Dallas,TX,South Central,45
+C032,Granite Bay Industrial Supply,Midmarket,Industrial Automation,Plano,TX,South Central,45
+C033,Juniper Assembly,Midmarket,Contract Manufacturing,Austin,TX,South Central,45
+C034,Juniper Controls,Midmarket,Electronics,Houston,TX,South Central,45
+C035,Juniper Distribution,Midmarket,Industrial Automation,Tulsa,OK,South Central,45
+C036,Juniper Industrial Supply,Midmarket,Contract Manufacturing,Denver,CO,West,45
+C037,Lakeview Assembly,Small Business,Electronics,Phoenix,AZ,West,30
+C038,Lakeview Controls,Small Business,Industrial Automation,Atlanta,GA,Southeast,30
+C039,Lakeview Distribution,Small Business,Contract Manufacturing,Chicago,IL,Midwest,30
+C040,Lakeview Industrial Supply,Small Business,Electronics,Charlotte,NC,Southeast,30
+C041,Maplecrest Assembly,Small Business,Industrial Automation,Dallas,TX,South Central,30
+C042,Maplecrest Controls,Small Business,Contract Manufacturing,Plano,TX,South Central,30
+C043,Maplecrest Distribution,Small Business,Electronics,Austin,TX,South Central,30
+C044,Maplecrest Industrial Supply,Small Business,Industrial Automation,Houston,TX,South Central,30
+C045,Northfield Assembly,Small Business,Contract Manufacturing,Tulsa,OK,South Central,30
+C046,Northfield Controls,Small Business,Electronics,Denver,CO,West,30
+C047,Northfield Distribution,Small Business,Industrial Automation,Phoenix,AZ,West,30
+C048,Northfield Industrial Supply,Small Business,Contract Manufacturing,Atlanta,GA,Southeast,30
+C049,Oakbridge Assembly,Small Business,Electronics,Chicago,IL,Midwest,30
+C050,Oakbridge Controls,Small Business,Industrial Automation,Charlotte,NC,Southeast,30
+C051,Oakbridge Distribution,Small Business,Contract Manufacturing,Dallas,TX,South Central,30
+C052,Oakbridge Industrial Supply,Small Business,Electronics,Plano,TX,South Central,30
+C053,Pinehaven Assembly,Small Business,Industrial Automation,Austin,TX,South Central,30
+C054,Pinehaven Controls,Small Business,Contract Manufacturing,Houston,TX,South Central,30
+C055,Pinehaven Distribution,Small Business,Electronics,Tulsa,OK,South Central,30
+C056,Pinehaven Industrial Supply,Small Business,Industrial Automation,Denver,CO,West,30
+C057,Redstone Assembly,Small Business,Contract Manufacturing,Phoenix,AZ,West,30
+C058,Redstone Controls,Small Business,Electronics,Atlanta,GA,Southeast,30
+C059,Redstone Distribution,Small Business,Industrial Automation,Chicago,IL,Midwest,30
+C060,Redstone Industrial Supply,Small Business,Contract Manufacturing,Charlotte,NC,Southeast,30
