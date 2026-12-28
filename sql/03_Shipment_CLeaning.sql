@@ -1,0 +1,383 @@
+/*
+========================================================
+File: 03_shipment_cleaning.sql
+Database: Oracle Database
+
+Purpose:
+    Validate and clean raw shipment data before order-shipment-invoice reconciliation.
+
+Source Table:
+    STG_SHIPMENT
+
+Target Table:
+    SHIPMENT_CLEAN
+
+Dependencies:
+    DATA_QUALITY_LOG
+
+Data Quality Rules:
+    SHP-DQ-001: Exact duplicate shipment
+
+Assumptions:
+    Missing shipment line IDs are derived from the observed source row ID pattern.
+    Shipment line IDs are inferred using order line IDs and matching quantities when needed.
+    Inferred matches require business confirmation.
+
+Execution:
+    1. Create staging and clean tables.
+    2. Import the raw CSV into the staging table.
+    3. Execute validation and cleaning statements.
+    4. Verify record counts before committing.
+========================================================
+*/
+
+
+
+--One-time Cleaning script for SHIPMENT data
+SELECT USER FROM DUAL;
+SELECT * FROM USER_TABLES;
+--Create the raw data table for Shipments and manually import the initial data via SQL Developer
+CREATE TABLE STG_SHIPMENT (
+    SOURCE_ROW_ID       VARCHAR2(50),
+    SHIPMENT_ID         VARCHAR2(50),
+    SHIPMENT_LINE_ID    VARCHAR2(100),
+    ORDER_LINE_ID       VARCHAR2(100),
+    SHIP_DATE           VARCHAR2(50),
+    SHIPPED_QTY         VARCHAR2(50),
+    WAREHOUSE           VARCHAR2(100),
+    CARRIER             VARCHAR2(100),
+    DELIVERY_DATE       VARCHAR2(50),
+    SHIPMENT_STATUS     VARCHAR2(100)
+);
+
+SELECT * FROM stg_shipment;
+
+--Check for duplicate data; SHIPMENT_LINE_ID is the primary key.
+SELECT COUNT(*) FROM STG_SHIPMENT;
+
+SELECT 
+    COUNT (*) AS TOTAL_ROWS,
+    COUNT (DISTINCT TRIM(SOURCE_ROW_ID)) AS SOURCE_ROW_ID_CNT,
+    COUNT (DISTINCT TRIM(SHIPMENT_ID)) AS SHIPMENT_ID_CNT,
+    COUNT (DISTINCT TRIM(SHIPMENT_LINE_ID)) AS SHIPMENT_LINE_CNT,
+    COUNT (DISTINCT TRIM(ORDER_LINE_ID)) AS ORDER_LINE_CNT
+FROM STG_SHIPMENT;
+
+--View Duplicate Data
+SELECT SHIPMENT_LINE_ID, COUNT(*)
+FROM STG_SHIPMENT
+GROUP BY SHIPMENT_LINE_ID
+HAVING COUNT(*)>1;
+
+--Find duplicate data in the STG_SHIPMENT table
+SELECT O.*, F.NUM_OF_DUPLICATED FROM STG_SHIPMENT O
+INNER JOIN 
+(SELECT SHIPMENT_LINE_ID, COUNT(*) NUM_OF_DUPLICATED
+FROM STG_SHIPMENT 
+GROUP BY SHIPMENT_LINE_ID
+HAVING COUNT(*)>1) F
+ON F.SHIPMENT_LINE_ID = O.SHIPMENT_LINE_ID
+ORDER BY O.SHIPMENT_LINE_ID ASC;
+
+--Check whether the duplicate records are truly identical across every single field.
+WITH COL_LIST AS (
+    SELECT LISTAGG(COLUMN_NAME, ', ')
+           AS COLUMN_LIST
+    FROM USER_TAB_COLUMNS
+    WHERE TABLE_NAME = 'STG_SHIPMENT'
+      AND COLUMN_NAME <> 'SOURCE_ROW_ID'
+)
+SELECT
+    'SELECT * FROM (
+        SELECT S.*,
+            COUNT(*) OVER (
+                PARTITION BY SHIPMENT_LINE_ID
+            ) AS KEY_COUNT,
+            COUNT(*) OVER (
+                PARTITION BY ' || COLUMN_LIST || '
+            ) AS CONTENT_COUNT
+        FROM STG_SHIPMENT S
+    )
+    WHERE KEY_COUNT > 1
+    ORDER BY SHIPMENT_LINE_ID, SOURCE_ROW_ID;'
+    AS GENERATED_SQL
+FROM COL_LIST;
+
+SELECT * FROM (
+        SELECT S.*,
+            COUNT(*) OVER (
+                PARTITION BY SHIPMENT_LINE_ID
+            ) AS KEY_COUNT,
+            COUNT(*) OVER (
+                PARTITION BY DELIVERY_DATE, SHIPMENT_STATUS, WAREHOUSE, CARRIER, SHIP_DATE, SHIPPED_QTY, SHIPMENT_ID, SHIPMENT_LINE_ID, ORDER_LINE_ID
+            ) AS CONTENT_COUNT
+        FROM STG_SHIPMENT S
+    )
+    WHERE KEY_COUNT > 1
+    ORDER BY SHIPMENT_LINE_ID, SOURCE_ROW_ID;
+    
+--Identify the data to be deleted (filter out rows that differ from the defined ROW ID rules).
+SELECT SOURCE_ROW_ID FROM (
+        SELECT S.*,
+            COUNT(*) OVER (
+                PARTITION BY SHIPMENT_LINE_ID
+            ) AS KEY_COUNT,
+            COUNT(*) OVER (
+                PARTITION BY DELIVERY_DATE, SHIPMENT_STATUS, WAREHOUSE, CARRIER, SHIP_DATE, SHIPPED_QTY, SHIPMENT_ID, SHIPMENT_LINE_ID, ORDER_LINE_ID
+            ) AS CONTENT_COUNT
+        FROM STG_SHIPMENT S
+    )
+    WHERE KEY_COUNT > 1
+    AND KEY_COUNT = CONTENT_COUNT
+    AND NOT REGEXP_LIKE(SOURCE_ROW_ID, '^SR[0-9]{5}$');
+    
+    
+--Create a clean `SHIPMENT` table; remove duplicate data in the clean table, while retaining the original data in the staging (`STG`) table.
+CREATE TABLE SHIPMENT_CLEAN (
+    SOURCE_ROW_ID     VARCHAR2(50) NOT NULL,
+    SHIPMENT_ID       VARCHAR2(50),
+    SHIPMENT_LINE_ID  VARCHAR2(100),
+    ORDER_LINE_ID     VARCHAR2(100),
+    SHIP_DATE         DATE,
+    SHIPPED_QTY       NUMBER,
+    WAREHOUSE         VARCHAR2(100),
+    CARRIER           VARCHAR2(100),
+    DELIVERY_DATE     DATE,
+    SHIPMENT_STATUS   VARCHAR2(100),
+
+    CONSTRAINT PK_SHIPMENT_CLEAN
+        PRIMARY KEY (SHIPMENT_LINE_ID),
+
+    CONSTRAINT UK_SHIPMENT_ROW_ID
+        UNIQUE (SOURCE_ROW_ID)
+);
+
+SELECT * FROM SHIPMENT_CLEAN;
+
+--Record the data to be deleted in the Log table.
+INSERT INTO DATA_QUALITY_LOG (
+            SOURCE_TABLE,
+            SOURCE_ROW_ID,
+            BUSINESS_KEY,
+            RULE_ID,
+            COLUMN_NAME,
+            ORIGINAL_VALUE,
+            CLEANED_VALUE,
+            ISSUE_TYPE,
+            ISSUE_DESCRIPTION,
+            CLEANING_ACTION,
+            RETAINED_ROW_ID,
+            PROCESSED_AT
+)
+SELECT 
+    'STG_SHIPMENT',
+    SOURCE_ROW_ID,
+    SHIPMENT_LINE_ID,
+    'SHP-DQ-001',
+    'SHIPMENT_LINE_ID',
+    SHIPMENT_LINE_ID,
+    NULL,
+    'EXACT_DUPLICATE',
+    'Identical business fields with invalid source row ID',
+    'EXCLUDE_ROW',
+    NULL,
+    SYSTIMESTAMP
+FROM(     
+    SELECT S.*,
+        COUNT(*) OVER (
+            PARTITION BY SHIPMENT_LINE_ID
+        ) AS KEY_COUNT,
+        COUNT(*) OVER (
+            PARTITION BY
+                DELIVERY_DATE,
+                SHIPMENT_STATUS,
+                WAREHOUSE,
+                CARRIER,
+                SHIP_DATE,
+                SHIPPED_QTY,
+                SHIPMENT_ID,
+                SHIPMENT_LINE_ID,
+                ORDER_LINE_ID
+        ) AS CONTENT_COUNT,
+        SUM(
+            CASE
+                WHEN REGEXP_LIKE(
+                    SOURCE_ROW_ID, '^SR[0-9]{5}$', 'c'
+                ) THEN 1
+                ELSE 0
+            END
+        ) OVER (
+            PARTITION BY SHIPMENT_LINE_ID
+        ) AS VALID_ID_COUNT
+    FROM STG_SHIPMENT S
+)
+WHERE KEY_COUNT > 1
+  AND KEY_COUNT = CONTENT_COUNT
+  AND VALID_ID_COUNT = 1
+  AND NOT REGEXP_LIKE(
+      SOURCE_ROW_ID, '^SR[0-9]{5}$', 'c'
+  );
+  
+SELECT * FROM DATA_QUALITY_LOG WHERE SOURCE_TABLE = 'STG_SHIPMENT';
+
+--Check each field for null values.
+SELECT COUNT(*) AS TOTAL_DATA,
+       COUNT(*) - COUNT(TRIM(SHIPMENT_ID)) AS NUM_SHIPMENT_ID_NULL,
+       COUNT(*) - COUNT(TRIM(SHIPMENT_LINE_ID)) AS NUM_SHIPMENT_LINE_ID_NULL,
+       COUNT(*) - COUNT(TRIM(ORDER_LINE_ID)) AS NUM_ORDER_LINE_ID_NULL,
+       COUNT(*) - COUNT(TRIM(SHIP_DATE)) AS NUM_SHIP_DATE_NULL,
+       COUNT(*) - COUNT(TRIM(SHIPPED_QTY)) AS NUM_SHIPPED_QTY_NULL,
+       COUNT(*) - COUNT(TRIM(WAREHOUSE)) AS NUM_WAREHOUSE_NULL,
+       COUNT(*) - COUNT(TRIM(CARRIER)) AS NUM_CARRIER_NULL,
+       COUNT(*) - COUNT(TRIM(DELIVERY_DATE)) AS NUM_DELIVERY_DATE_NULL,
+       COUNT(*) - COUNT(TRIM(SHIPMENT_STATUS)) AS NUM_SHIPMENT_STATUS_NULL
+FROM stg_shipment;
+
+--Check ID-related fields for data that does not conform to the rules.
+SELECT * FROM stg_shipment ORDER BY SHIPMENT_LINE_ID;
+SELECT * FROM stg_shipment WHERE NOT REGEXP_LIKE(SHIPMENT_ID, '^SH-SO[0-9]{5}-[0-9]{8}$');
+SELECT * FROM stg_shipment WHERE NOT REGEXP_LIKE(SHIPMENT_LINE_ID, '^SL[0-9]{5}$');
+SELECT * FROM stg_shipment WHERE NOT REGEXP_LIKE(ORDER_LINE_ID, '^SO[0-9]{5}-[0-9]{2}$');
+
+--Check for spelling and capitalization differences.
+SELECT WAREHOUSE,COUNT(*) FROM stg_shipment GROUP BY WAREHOUSE;
+SELECT CARRIER,COUNT(*) FROM stg_shipment GROUP BY CARRIER;
+SELECT SHIPMENT_STATUS,COUNT(*) FROM stg_shipment GROUP BY SHIPMENT_STATUS;
+
+--Check date format
+SELECT *
+FROM STG_SHIPMENT
+WHERE SHIP_DATE IS NOT NULL
+  AND VALIDATE_CONVERSION(SHIP_DATE AS DATE, 'FXYYYY-MM-DD') = 0;
+  
+SELECT *
+FROM STG_SHIPMENT
+WHERE DELIVERY_DATE IS NOT NULL
+  AND VALIDATE_CONVERSION(DELIVERY_DATE AS DATE, 'FXYYYY-MM-DD') = 0;
+  
+--Check the format of SHIP_QTY
+SELECT * FROM stg_shipment WHERE VALIDATE_CONVERSION(SHIPPED_QTY AS NUMBER) = 0;
+SELECT * FROM stg_Shipment WHERE TO_NUMBER(SHIPPED_QTY)<0;
+
+--Verify that the data to be inserted into CLEAN is correct (excluding Log values)
+SELECT
+    S.SOURCE_ROW_ID,
+    S.SHIPMENT_ID,
+    S.SHIPMENT_LINE_ID,
+    S.ORDER_LINE_ID,
+    TO_DATE(S.SHIP_DATE, 'FXYYYY-MM-DD') AS SHIP_DATE,
+    TO_NUMBER(S.SHIPPED_QTY) AS SHIPPED_QTY,
+    S.WAREHOUSE,
+    S.CARRIER,
+    TO_DATE(S.DELIVERY_DATE, 'FXYYYY-MM-DD') AS DELIVERY_DATE,
+    S.SHIPMENT_STATUS
+FROM STG_SHIPMENT S
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM DATA_QUALITY_LOG L
+    WHERE L.SOURCE_TABLE = 'STG_SHIPMENT'
+      AND L.SOURCE_ROW_ID = S.SOURCE_ROW_ID
+      AND L.CLEANING_ACTION = 'EXCLUDE_ROW'
+);
+
+--Insert values ​​into CLEAN
+INSERT INTO SHIPMENT_CLEAN(
+    SOURCE_ROW_ID,
+    SHIPMENT_ID,
+    SHIPMENT_LINE_ID,
+    ORDER_LINE_ID,
+    SHIP_DATE,
+    SHIPPED_QTY,
+    WAREHOUSE,
+    CARRIER,
+    DELIVERY_DATE,
+    SHIPMENT_STATUS
+)
+
+SELECT
+    S.SOURCE_ROW_ID,
+    S.SHIPMENT_ID,
+    S.SHIPMENT_LINE_ID,
+    S.ORDER_LINE_ID,
+    TO_DATE(S.SHIP_DATE, 'FXYYYY-MM-DD') AS SHIP_DATE,
+    TO_NUMBER(S.SHIPPED_QTY) AS SHIPPED_QTY,
+    S.WAREHOUSE,
+    S.CARRIER,
+    TO_DATE(S.DELIVERY_DATE, 'FXYYYY-MM-DD') AS DELIVERY_DATE,
+    S.SHIPMENT_STATUS
+FROM STG_SHIPMENT S
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM DATA_QUALITY_LOG L
+    WHERE L.SOURCE_TABLE = 'STG_SHIPMENT'
+      AND L.SOURCE_ROW_ID = S.SOURCE_ROW_ID
+      AND L.CLEANING_ACTION = 'EXCLUDE_ROW'
+);
+
+SELECT * FROM SHIPMENT_CLEAN;
+
+SELECT COUNT(*) AS TOTAL_ROWS,
+       COUNT(DISTINCT SOURCE_ROW_ID) AS ROW_ID_CNT,
+       COUNT(DISTINCT SHIPMENT_LINE_ID) AS LINE_ID_CNT
+FROM SHIPMENT_CLEAN;
+
+--Post-cleaning Validation & Commit
+SELECT S.*
+FROM SHIPMENT_CLEAN S
+INNER JOIN DATA_QUALITY_LOG L
+    ON S.SOURCE_ROW_ID = L.SOURCE_ROW_ID
+WHERE L.SOURCE_TABLE = 'STG_SHIPMENT'
+  AND L.CLEANING_ACTION = 'EXCLUDE_ROW';
+  
+SELECT 'RAW' AS DATA_LAYER,
+       COUNT(*) AS TOTAL_ROWS
+FROM STG_SHIPMENT
+UNION ALL
+SELECT 'CLEAN',
+       COUNT(*)
+FROM SHIPMENT_CLEAN
+UNION ALL
+SELECT 'EXCLUDED',
+       COUNT(DISTINCT SOURCE_ROW_ID)
+FROM DATA_QUALITY_LOG
+WHERE SOURCE_TABLE = 'STG_SHIPMENT'
+  AND CLEANING_ACTION = 'EXCLUDE_ROW';
+
+SELECT S.SOURCE_ROW_ID
+FROM STG_SHIPMENT S
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM SHIPMENT_CLEAN C
+    WHERE C.SOURCE_ROW_ID = S.SOURCE_ROW_ID
+)
+AND NOT EXISTS (
+    SELECT 1
+    FROM DATA_QUALITY_LOG L
+    WHERE L.SOURCE_ROW_ID = S.SOURCE_ROW_ID
+      AND L.SOURCE_TABLE = 'STG_SHIPMENT'
+      AND L.CLEANING_ACTION = 'EXCLUDE_ROW'
+);
+
+
+COMMIT;
+
+--UPDATE LOG INFORMATION (Correct incorrect RETAINED_ROW_ID information in Log table)
+UPDATE DATA_QUALITY_LOG L
+SET L.RETAINED_ROW_ID = (
+    SELECT S.SOURCE_ROW_ID
+    FROM SHIPMENT_CLEAN S
+    WHERE S.SHIPMENT_LINE_ID =  L.BUSINESS_KEY
+)
+WHERE L.SOURCE_TABLE = 'STG_SHIPMENT'
+  AND L.CLEANING_ACTION = 'EXCLUDE_ROW'
+  AND L.ISSUE_TYPE = 'EXACT_DUPLICATE'
+  AND L.RETAINED_ROW_ID IS NULL;
+
+COMMIT;
+
+
+
+
+
+
+
