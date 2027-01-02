@@ -1,12 +1,14 @@
 # Oracle SQL Data Validation and Cleaning
 
+# Oracle SQL Data Validation, Cleaning and Reconciliation
+
 ## 1. Overview
 
-This folder contains Oracle SQL scripts for profiling, validating, and cleaning synthetic customer, product, order, shipment, and invoice data.
+This folder contains Oracle SQL scripts for profiling, validating, cleaning, and reconciling synthetic customer, product, order, shipment, and invoice data.
 
-The objective is to prepare consistent and traceable datasets for order-to-invoice reconciliation while preserving original source records and documenting data quality issues.
+The objective is to prepare consistent and traceable datasets, identify potential invoicing discrepancies, and support transaction reviews by sales and accounting teams.
 
-The scripts are designed for a one-time data preparation process.
+The scripts cover data preparation, data quality management, and shipment-to-invoice reconciliation.
 
 ## 2. Database Environment
 
@@ -60,6 +62,15 @@ Clean Tables (DATE / NUMBER / VARCHAR2)
       |
       v
 Post-Cleaning Validation
+      |
+      v
+Shipment-to-Invoice Reconciliation
+      |
+      v
+Exception Identification
+      |
+      v
+Business Review
 ```
 
 ## 4. Script Execution Order
@@ -72,6 +83,7 @@ Post-Cleaning Validation
 | 03 | [Shipment Cleaning](03_shipment_cleaning.sql) | Identify and exclude duplicate shipment records |
 | 04 | [Order Cleaning](04_order_cleaning.sql) | Correct date inconsistencies, standardize values, and resolve missing customer IDs |
 | 05 | [Invoice Cleaning](05_invoice_cleaning.sql) | Resolve missing identifiers, investigate invalid shipment references, and exclude duplicates |
+| 06 | [Reconciliation](06_reconciliation.sql) | Identify unmatched shipments and invoicing quantity discrepancies |
 
 ### Execution Instructions
 
@@ -82,11 +94,14 @@ Post-Cleaning Validation
 5. Review identified exceptions and applicable cleaning rules.
 6. Execute the cleaning and transformation statements.
 7. Verify record counts and correction results before committing.
+8. Execute the reconciliation queries using the validated clean tables.
+9. Review unmatched shipments and invoicing quantity discrepancies.
 
 Execute the scripts in numerical order to satisfy cross-table dependencies.
 
-These scripts are intended for one-time execution.
-Repeated execution of INSERT statements may generate duplicate log entries or primary key constraint violations.
+Data preparation scripts (00–05) are intended for one-time execution. Repeated execution of INSERT statements may generate duplicate log entries or primary key constraint violations.
+
+The reconciliation script (06) contains read-only queries and can be executed repeatedly after data preparation.
 
 [View raw datasets](../data/)
 
@@ -245,5 +260,110 @@ Additional validation includes:
 ## Related Resources
 
 - [Project Overview](../README.md)
+
+## 12. Reconciliation Methodology
+
+Reconciliation is performed using the validated ORDER_CLEAN,
+SHIPMENT_CLEAN, and INVOICE_CLEAN tables.
+
+The analysis focuses on invoicing completeness and quantity
+consistency after shipment.
+
+### Reconciliation Rules
+
+| Rule ID | Business Scenario | Identification Logic | Review Status |
+|---------|-------------------|----------------------|---------------|
+| REC-001 | Shipment without a corresponding invoice | No matching invoice line exists for a delivered or in-transit shipment | Need to Check Invoice Status |
+| REC-002 | Invoicing quantity discrepancy | Total invoiced quantity differs from shipped quantity | Need to Check Invoice QTY |
+
+### Matching Logic
+
+| Source Table | Related Table | Matching Key |
+|--------------|---------------|--------------|
+| ORDER_CLEAN | SHIPMENT_CLEAN | ORDER_LINE_ID |
+| SHIPMENT_CLEAN | INVOICE_CLEAN | SHIPMENT_LINE_ID |
+
+### Handling Split Invoicing
+
+A single shipment line may correspond to multiple invoice lines,
+either within the same invoice or across multiple invoices.
+
+To accommodate these scenarios, invoiced quantities are aggregated
+at the shipment line level using an analytic function while
+preserving individual invoice line details.
+
+    SUM(INVOICED_QTY) OVER (PARTITION BY SHIPMENT_LINE_ID)
+
+This approach supports both single-line and split invoicing
+without requiring separate reconciliation rules.
+
+### Quantity Difference Calculation
+
+    Quantity Difference = Total Invoiced Quantity - Shipped Quantity
+
+| Result | Interpretation |
+|--------|----------------|
+| Greater than 0 | Invoiced quantity exceeds shipped quantity |
+| Less than 0 | Invoiced quantity is below shipped quantity |
+| Equal to 0 | Invoiced and shipped quantities match |
+
+### Reconciliation Assumptions
+
+- Invoicing is triggered after shipment.
+- Partial shipments and partial invoicing are allowed.
+- Unshipped quantities are excluded from invoice completeness checks.
+- Quantity reconciliation is performed at the shipment line level.
+- Invoice line details are retained for transaction-level investigation.
+- Identified discrepancies require business confirmation before being classified as billing errors.
 - [Source Data](../data/)
 - [Power BI Dashboard](../powerbi/)
+
+## 13. Reconciliation Results
+
+The reconciliation identified 239 records requiring
+further review by sales and accounting teams.
+
+### Exception Summary
+
+| Rule ID | Exception Category | Record Count |
+|---------|--------------------|-------------:|
+| REC-001 | Shipments without corresponding invoices | 121 |
+| REC-002 | Invoice lines associated with quantity discrepancies | 118 |
+| | **Total Records for Review** | **239** |
+
+### Quantity Discrepancy Breakdown
+
+| Metric | Count |
+|--------|------:|
+| Invoice lines requiring quantity review | 118 |
+| Distinct shipment lines affected | 115 |
+| Shipment lines with a single invoice line | 112 |
+| Shipment lines with multiple invoice lines | 3 |
+
+The difference between invoice line counts and shipment
+line counts is attributable to split invoicing.
+
+Quantity differences are calculated at the shipment line
+level and may repeat across multiple invoice lines.
+
+### Cross-Validation with Power BI
+
+The SQL reconciliation results were compared against
+the independently developed Power BI dashboard.
+
+| Exception Category | Oracle SQL | Power BI | Validation |
+|--------------------|-----------:|---------:|------------|
+| Missing invoice references | 121 | 121 | Matched |
+| Quantity discrepancies | 118 | 118 | Matched |
+| **Total** | **239** | **239** | **Matched** |
+
+Both implementations produced consistent exception counts.
+
+### Business Interpretation
+
+Identified exceptions require further investigation by
+sales and accounting teams.
+
+Without a defined invoicing policy or billing schedule,
+these records cannot be conclusively classified as missed
+invoices or billing errors.
